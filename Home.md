@@ -98,8 +98,10 @@ const store = createStore(
 ---
 
 次に17~22行目である以下の部分です。  
-まず**Provider**とは`connect()`されたコンポーネントの呼び出しで、Reduxの**store**を使用できるようにするものです。現時点ではよく分からない単語などが出てきますが、とりあえずReduxの仕組みにstoreを載せる仕組みだと大まかに理解して先に進みましょう。  
-`const view`は単純にReactのコンポーネントです。`components/App.jsx`内の`App`コンポーネントを内部に埋め込んでいます。`view`コンポーネントの定義後、HTML要素の`<div id="root"></div>`に対して`view`コンポーネントを描画しています。
+まず**Provider**とは`connect()`されたコンポーネントの呼び出しで、Reduxの**store**を使用できるようにするものです。  
+現時点ではよく分からない単語などが出てきますが、とりあえずReduxの仕組みにstoreを載せる仕組みだと大まかに理解して先に進みましょう。  
+`const view`は単純にReactのコンポーネントです。`components/App.jsx`内の`App`コンポーネントを内部に埋め込んでいます。  
+`view`コンポーネントの定義後、HTML要素の`<div id="root"></div>`に対して`view`コンポーネントを描画しています。
 
 ```js
 // index.jsx
@@ -114,7 +116,8 @@ render(view, document.getElementById("root"));
 ---
 
 一番最後に書かれているコードの説明です。  
-`store`というのは先ほど`createStore()`で生成した変数です。`dispatch()`には**ActionCreator**を引数として実行します。今回は`actions.js`で定義した、`const loadTodos`を実行しています。  
+`store`というのは先ほど`createStore()`で生成した変数です。`dispatch()`には**ActionCreator**を引数として実行します。  
+今回は`actions.js`で定義した、`const loadTodos`を実行しています。  
 
 - **Action**とはActionの識別子(`type: ""`)と任意の値で構成されたJavaScriptオブジェクトです。  
 - **ActionCreator**とはActionを返す関数で**dispatcher**とも呼びます。
@@ -150,7 +153,8 @@ export const loadTodos = () => dispatch => {
 };
 ```
 
-まず最初に`dispatch(loading());`で別のActionCreatorをdispatchしています。これにより`type: "LOADING"`のActionがReducerに渡されロード中flagが立ちます。
+まず最初に`dispatch(loading());`で別のActionCreatorをdispatchしています。  
+これにより`type: "LOADING"`のActionがReducerに渡されロード中flagが立ちます。
 
 その後、APIからtodoの一覧を取得します。今回はテスト用データをローカルファイルとして用意しているため、`setTimeout`で*わざと3秒間の遅延をさせています*。  
 取得したjsonは`{ "tasks": [ ... ] }`という構成になっているので、`json.tasks`を`setTasks` ActionCreatorに渡し、dispatchします。これによりstoreにtasksが追加されました。  
@@ -165,7 +169,7 @@ export const loadTodos = () => dispatch => {
 ここで返されたJavaScriptオブジェクトは**storeに渡され、stateが更新されます**。
 
 `...state`というのはJavaScriptオブジェクト(`{ }`)であるstateを展開するというスプレッド演算子という記法です。  
-もし`{ state, tasks: action.tasks }`と書いてしまった場合、`{ { isLoading: false, tasks: [] }, tasks: [ ~ ]}`という形式になってしまいます。
+もし`{ state, tasks: action.tasks }`と書いてしまった場合、`{ { isLoading: false, tasks: [] }, tasks: [ ~ ]}`という形式になってしまいます。  
 スプレッド演算子で展開すると、`{ isLoading: false, tasks: [], tasks: [ ~ ]}`という形式になり、同じkeyである`tasks`は後ろの値で上書きされます。
 
 簡単に言うと、今までのstateの構造は壊さずに一部だけ更新している、ということですね。
