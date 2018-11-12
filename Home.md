@@ -1,4 +1,4 @@
-# Reduxのコード解説
+# Reduxをコードと一緒に詳しく解説
 
 Reduxを使用したサンプルコードを用いて、実行流れと一緒に解説します。
 
@@ -178,6 +178,7 @@ export const loadTodos = () => dispatch => {
 
 
 ```js
+// reducers.js
 let lastId = 2;
 
 export function rootReducer(state = { isLoading: false, tasks: [] }, action) {
@@ -221,6 +222,180 @@ export function rootReducer(state = { isLoading: false, tasks: [] }, action) {
 
 ## components/App.jsx
 
+まず今回見なくてもいい箇所をあげます。`Typography`コンポーネントはMaterialUIというデザイン思考をライブラリにしたものの一部ですので、今回は見た目が変わるだけのものだと思っていてください。
+
+`App`コンポーネントは`index.jsx`からimportされ、Providerで挟まれて描画されますが、見た目としての基盤コンポーネントは`App`コンポーネントになっています。  
+ここでは`ConnectedTodoItemList`と`ConnectedNewTodoItem`という2つのコンポーネントが描画されていますが、このコンポーネントはReduxの仕組みにのっとった特殊なコンポーネントです。  
+
+具体的な特殊コンポーネントの話は次の項目でしましょう。
+
+```js
+// components/App.jsx
+import * as React from "react";
+
+import Typography from "@material-ui/core/Typography";
+
+import { ConnectedTodoItemList, ConnectedNewTodoItem } from "../containers";
+
+export const App = () => (
+    <div>
+        <Typography variant="display1" gutterBottom={true}>
+            Todos
+        </Typography>
+        <ConnectedTodoItemList />
+        <ConnectedNewTodoItem />
+    </div>
+);
+```
+
 ## container
 
+前項で言った特殊なコンポーネントとは、具体的に言うと`connect()`を使ってラッピングされたコンポーネントのことです。  
+`connect()`を使うと通常のコンポーネントはstoreの値を受け取れるようになり、stateやActionCreator(dispatcher)を与えることができます。  
+
+ここではアロー関数の挙動について知っておく必要があります。詳しくは[こちら](https://qiita.com/may88seiji/items/4a49c7c78b55d75d693b)を見て、軽く理解しておいてください。  
+
+最初に`connect()`の説明からしていきます。  
+実際のコードではアロー関数を多く使っていますが、この説明コードでは一部のアロー関数を展開して、通常の関数として定義してわかりやすくしています。  
+
+細かい説明は大体コード内のコメントで書いたので、それを読めば大体コードの意味はわかるかと思います。  
+コンポーネントを`connect`する理由としては、そのコンポーネント内でActionをdispatchしたい場合、storeに格納されたstateを受け取りたい場合、などが考えられます。  
+このコードではstateとコンポーネントに対して渡されたpropsを全てコンポーネントに渡し、`addTask`という関数を渡しています。
+実際に渡したstoreの値はコンポーネント内で`this.props.*`という形でアクセスすることになります。  
+`addTask`の場合、`this.props.addTask`という形で呼び出します。  
+stateはpropsに展開されているので、`this.props.state内の変数名`という形で呼び出せます。  
+
+```js
+// 引数にstateとコンポーネントのpropsを受け取ってJavaScriptオブジェクトを返す関数(第2引数は省略できる)
+function stateToProps(state, props){
+    return { ...state, ...props }
+}
+
+// dispatchを引数に受け取ってActionCreatorをdispatchする関数
+function dispatcherToProps(dispatch){
+    // title引数を受け取って、addTaskをdispatchする関数をアロー関数で定義している
+    // 関数をJavaScriptオブジェクトの中に入れている状態
+    return { addTask: title => dispatch(addTask(title)) }
+}
+
+const TestConnectedComponent = connect(
+    stateToProps,
+    dispatcherToProps
+)(TodoComponent); // storeの値を受け取りたい通常のコンポーネント
+```
+
+本題のTodoアプリの`containers.js`に戻りましょう。
+
+ではまず`ConnectedTodoItemList`から見て見ましょう。  
+第1引数の`state => state`ですが、これは先ほど見た
+
+> 引数にstateとコンポーネントのpropsを受け取ってJavaScriptオブジェクトを返す関数(第2引数は省略できる)
+
+というものです。  
+第2引数は省略して、stateを受け取ってstateを返すだけの関数をアロー関数として定義して渡していますね。  
+コンポーネントは`components/TodoItemList.jsx`にある`TodoItemList`を渡していますね。
+
+次に`ConnectedNewTodoItem`です。  
+こちらはTodoを追加するコンポーネントなので、いつぞや`reducers.js`で見た`"ADD_TASK"`が必要そうです。タスクを新しく追加する必要がありますからね。  
+第1引数は先ほどと同じstateをそのまま返すだけの関数ですね。  
+第2引数の`dispatch => ({ addTask: title => dispatch(addTask(title)) })`は、先ほど見た
+
+> dispatchを引数に受け取ってActionCreatorをdispatchする関数
+
+というものです。  
+関数内部では`addTask`というkeyで、titleを受け取って新しいタスクを追加する`addTask`というActionCreatorがdispatchされています。  
+これは`ConnectedNewTodoItem`コンポーネント内で、Todoを追加するボタンが押された時にその内容をtitle引数として`this.props.addTask(title)`を実行すると、`title => dispatch(addTask(title))`という関数が実行されますね。  
+
+```js
+// containers.js
+import { connect } from "react-redux";
+
+import { TodoItemList } from "./components/TodoItemList";
+import { NewTodoItem } from "./components/NewTodoItem";
+import { addTask } from "./actions";
+
+export const ConnectedTodoItemList = connect(state => state)(TodoItemList);
+
+export const ConnectedNewTodoItem = connect(
+    state => state,
+    dispatch => ({ addTask: title => dispatch(addTask(title)) })
+)(NewTodoItem);
+```
+
 ## components/{NewTodoItem.jsx, TodoItemList.jsx}
+
+`containers.js`でimportされていた`NewTodoItem`や`TodoItemList`も軽く見ていきましょう。  
+ここまで来ればReactの普通の知識と先ほどまでで出た内容がほとんどですのでもう少しです。  
+ここのコードは長いので一部だけ抜粋します。  
+
+`constructor`でstateを定義していますが、これは**storeの持つstateとは全く別物**です。  
+stateであることに代わりはありませんが、こちらのstateはこのコンポーネントが独自に持つstateです。  
+今回の用途としては、**ユーザーが入力したタスクのタイトルを保存しておく**ためのものです。  
+
+onChangeなどの説明はしませんが、`TextField`で変更されたタスクのタイトルを`NewTodoItem`コンポーネントの内部stateで保存し、更新し続けます。  
+そして追加ボタンを押された時にコンポーネント内で定義された`register()`を経由して`this.props.addTask(this.state.title);`を実行しています。  
+この`addTask`は`containers.js`で`ConnectedNewTodoItem`コンポーネントに渡されたものです。  
+`addTask`は内部で`addTask` ActionCreatorをdispatchしているので、Reducerで`"ADD_TASK"`が実行されることでしょう。  
+`"ADD_TASK"`が実行されると、`this.state.title`を元に新しいタスクが作られstoreが持つstateのtasksに新しいタスクが追加されますね。
+
+
+```js
+export class NewTodoItem extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = { title: "" };
+    }
+    setTitle(title) {
+        this.setState({
+            title: title
+        });
+    }
+    register() {
+        this.props.addTask(this.state.title);
+    }
+    render() {
+        return (
+            <div>
+                <TextField
+                    id="title"
+                    label="Title"
+                    value={this.state.title}
+                    onChange={e => this.setTitle(e.target.value)}
+                    margin="normal"
+                />
+                <Button
+                    variant="contained"
+                    color="primary"
+                    onClick={() => this.register()}
+                >
+                    ADD
+                </Button>
+            </div>
+        );
+    }
+}
+```
+
+## まとめ
+
+どうでしょうか？  
+ここまででReduxの重要な部分の説明は全て終わりました。  
+おそらく一度では理解しきれない部分もあったと思いますが、Reduxの用語や概要がわかっている状態からならサンプルコードを元にすぐコードを書き始められるくらいはできるかもしれません。  
+コードを書き始めて理解を深めていくか、もう一度この記事を読み直して理解を深めるか、どちらにしても読み始める前と比べるてReduxについての理解が深まっていればこの記事を書いた価値はありました。  
+
+しかし、この記事では目に見える部分を重点的に解説しました。  
+Reduxを一度に全て理解するのはほぼ不可能です。  
+もっと深い内部のことを知りたければ、別の記事を読むのがいいでしょう。  
+
+この記事はただの入門編です。  
+簡単に説明するために、少し実際の挙動とは違う説明の仕方をしたかもしれませんがご了承ください。  
+
+よいReduxライフ(サイクル)を！
+
+## 参考
+
+- [サンプルコードのGitHub](https://github.com/NAKKA-K/learn-react-redux)
+
+- [ReactとReduxちょっと勉強したときの](https://qiita.com/mgoldchild/items/5be49ea49ebc2e4d9c55)
+
+- [JavaScript アロー関数を説明するよ](https://qiita.com/may88seiji/items/4a49c7c78b55d75d693b)
